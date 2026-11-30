@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from uuid import UUID
 from fastapi import APIRouter, Depends
-from .auth import current_user
+from .auth import current_user, has_station_access
 from .stations import STATIONS_BY_ID, station_ids_in_region
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
@@ -40,10 +40,22 @@ def push(batch: PushBatch, user: dict = Depends(current_user)):
             if station is None:
                 results.append({"id": str(c.id), "status": "invalid_station"})
                 continue
-            if user["role"] != "admin" and station["region"] != user["region"]:
+            if not has_station_access(station["region"], user):
                 results.append({"id": str(c.id), "status": "forbidden"})
                 continue
-            row = conn.execute("SELECT version FROM measurements WHERE id = %s FOR UPDATE", (c.id,)).fetchone()
+            row = conn.execute(
+                "SELECT version, station_id FROM measurements WHERE id = %s FOR UPDATE", (c.id,),
+            ).fetchone()
+            if row is not None:
+                stored_station = STATIONS_BY_ID.get(row[1])
+                if user["role"] != "admin" and (
+                    stored_station is None or not has_station_access(stored_station["region"], user)
+                ):
+                    results.append({"id": str(c.id), "status": "forbidden"})
+                    continue
+                if row[1] != c.station_id:
+                    results.append({"id": str(c.id), "status": "invalid_station"})
+                    continue
             if row is None:
                 conn.execute(
                     """INSERT INTO measurements (id, station_id, officer_id, ph, turbidity_ntu, temp_c,

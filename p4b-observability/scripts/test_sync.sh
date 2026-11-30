@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Sumber: Modul Praktikum P3, Langkah 3.
 # TAMBAHAN: dilengkapi uji updated, conflict, dan tombstone yang di modul hanya dideskripsikan.
-# P4a: lewat Caddy (HTTPS) dan butuh TOKEN: export TOKEN=$(scripts/login.sh)
+# P4a: lewat Caddy (HTTPS) dan butuh TOKEN: export TOKEN=$(bash scripts/login.sh)
 set -euo pipefail
 BASE=${BASE:-https://localhost:8443}
-CURL=(curl -s --cacert "$(mkcert -CAROOT)/rootCA.pem" -H "Authorization: Bearer ${TOKEN:?export TOKEN dulu}")
+CURL=(curl -s --cacert "${MUSIWATCH_CA:-${CAROOT:-$PWD/deploy/certs/ca}/rootCA.pem}" -H "Authorization: Bearer ${TOKEN:?export TOKEN dulu}")
 ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
 H='content-type: application/json'
 body() {  # $1 = base_version (null|angka), $2 = ph, $3 = deleted

@@ -3,7 +3,7 @@
 # memanggil https://10.0.2.2:8443 juga dilayani. Sertifikat harus memuat 10.0.2.2 (lihat gen_certs.sh).
 :8443 {
     tls /certs/api.pem /certs/api-key.pem
-    @metrics path /metrics
+    @metrics path /metrics /metrics/*
     respond @metrics 404          # endpoint metrik tidak dibuka ke luar (dipakai di P4b)
     reverse_proxy api:8000
 }

@@ -1,5 +1,7 @@
 # Sumber: Modul Praktikum P4a, Langkah 2 ("Tambahkan GET /v1/stations/{id}/measurements").
 # Kode endpoint ditulis lengkap di sini karena modul hanya mendeskripsikannya.
+import os
+
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from .auth import current_user, require_station_access
@@ -29,13 +31,8 @@ def list_measurements(station_id: str, limit: int = 100, user: dict = Depends(cu
 
 # ---------------------------------------------------------------------------
 # Praktik 4b, Langkah 3: endpoint ringkasan untuk eksperimen E1-E3.
-# TAMBAHAN: kedua versi disediakan dan dipilih lewat env SUMMARY_MODE agar dry run tidak perlu mengedit kode.
-#   SUMMARY_MODE=n1      -> versi awal modul (satu query per hari)          [E1, E2]
-#   SUMMARY_MODE=groupby -> satu query GROUP BY (perbaikan E3)
-# Mahasiswa tetap diminta menulis versi groupby sendiri; di repositori mereka hanya ada satu versi.
-import os  # noqa: E402
-
-SUMMARY_MODE = os.environ.get("SUMMARY_MODE", "n1")
+# Mode n1 hanya untuk mengulang E1/E2. Layanan memakai satu GROUP BY secara default.
+SUMMARY_MODE = os.environ.get("SUMMARY_MODE", "groupby")
 
 @router.get("/{station_id}/summary")
 def summary(station_id: str, days: int = 30, user: dict = Depends(current_user)):
@@ -49,7 +46,7 @@ def summary(station_id: str, days: int = 30, user: dict = Depends(current_user))
         for d in range(days):
             avg_ph, max_ntu, n = conn.execute(
                 """SELECT avg(ph), max(turbidity_ntu), count(*) FROM measurements
-                   WHERE station_id = %s
+                   WHERE station_id = %s AND NOT deleted
                      AND measured_at >= date_trunc('day', now()) - make_interval(days => %s)
                      AND measured_at <  date_trunc('day', now()) - make_interval(days => %s) + interval '1 day'""",
                 (station_id, d, d)).fetchone()
@@ -62,12 +59,14 @@ def _summary_groupby(station_id: str, days: int):
             """SELECT (date_trunc('day', now())::date - date_trunc('day', measured_at)::date) AS day_offset,
                       avg(ph), max(turbidity_ntu), count(*)
                FROM measurements
-               WHERE station_id = %s
+               WHERE station_id = %s AND NOT deleted
                  AND measured_at >= date_trunc('day', now()) - make_interval(days => %s - 1)
                  AND measured_at <  date_trunc('day', now()) + interval '1 day'
                GROUP BY 1""", (station_id, days)).fetchall()
-    by_day = {r[0]: r for r in rows}
-    return [{"day_offset": d,
-             "avg_ph": by_day[d][1] if d in by_day else None,
-             "max_ntu": by_day[d][2] if d in by_day else None,
-             "n": by_day[d][3] if d in by_day else 0} for d in range(days)]
+    daily = [
+        {"day_offset": day, "avg_ph": None, "max_ntu": None, "n": 0}
+        for day in range(days)
+    ]
+    for day, avg_ph, max_ntu, count in rows:
+        daily[day].update(avg_ph=avg_ph, max_ntu=max_ntu, n=count)
+    return daily
