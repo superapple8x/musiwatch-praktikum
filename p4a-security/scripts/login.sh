@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# TAMBAHAN: ambil access token lewat Caddy. Pemakaian: export TOKEN=$(scripts/login.sh petugas.ib musiwatch-lab-1)
+# Token dicetak ke stdout agar dapat ditangkap tanpa menuliskannya ke log.
 set -euo pipefail
-U=${1:-petugas.ib}; P=${2:-musiwatch-lab-1}
-curl -s --cacert "$(mkcert -CAROOT)/rootCA.pem" https://localhost:8443/v1/auth/login \
-  -H 'content-type: application/json' -d "{\"username\":\"$U\",\"password\":\"$P\"}" \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+user=${MUSIWATCH_USER:-petugas.ib}
+password=${MUSIWATCH_PASSWORD:?set MUSIWATCH_PASSWORD untuk akun lab}
+ca=${MUSIWATCH_CA:-${CAROOT:-$PWD/deploy/certs/ca}/rootCA.pem}
+base=${BASE_URL:-https://localhost:8443}
+MUSIWATCH_USER="$user" MUSIWATCH_PASSWORD="$password" \
+  python3 -c 'import json, os; print(json.dumps({"username": os.environ["MUSIWATCH_USER"], "password": os.environ["MUSIWATCH_PASSWORD"]}))' \
+  | curl --fail --silent --show-error --cacert "$ca" "$base/v1/auth/login" \
+      -H 'content-type: application/json' --data-binary @- \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])'

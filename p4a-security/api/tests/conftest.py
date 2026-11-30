@@ -25,14 +25,19 @@ _ensure_keys()
 
 import jwt  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from app.auth import AUD, ISS, PRIVATE_KEY  # noqa: E402
 from app.main import app  # noqa: E402
+
+# The same request expectations can be exercised against the P3 app.
+ISS, AUD = "https://auth.musiwatch.local/", "musiwatch-api"
+with open(os.environ["JWT_PRIVATE_KEY_FILE"], encoding="utf-8") as key_file:
+    PRIVATE_KEY = key_file.read()
 
 def make_token(**override) -> str:
     now = int(time.time())
     claims = {"sub": "u-ib-1", "role": "petugas", "region": "ilir-barat",
               "iss": ISS, "aud": AUD, "iat": now, "exp": now + 900}
     claims.update(override)
+    claims = {k: v for k, v in claims.items() if k != "exp" or v is not None}
     return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256")
 
 @pytest.fixture(scope="session")
@@ -51,3 +56,8 @@ def token_audiens_lain():
 @pytest.fixture
 def token_kedaluwarsa():
     return make_token(iat=int(time.time()) - 1000, exp=int(time.time()) - 60)
+
+
+@pytest.fixture
+def sign_token():
+    return make_token

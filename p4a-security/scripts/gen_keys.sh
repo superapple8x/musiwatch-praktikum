@@ -3,7 +3,11 @@
 # TAMBAHAN: chmod 644 karena kontainer berjalan sebagai appuser yang UID-nya bisa berbeda dari UID Anda.
 # Ini HANYA untuk lab; di produksi kunci diberikan lewat secret manager.
 set -euo pipefail
-mkdir -p deploy/secrets
+install -d -m 700 deploy/secrets
+if [[ -e deploy/secrets/jwt_private.pem || -e deploy/secrets/jwt_public.pem ]]; then
+  echo "Kunci JWT sudah ada. Gunakan pasangan yang ada atau pindahkan keduanya sebelum membuat ulang." >&2
+  exit 1
+fi
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deploy/secrets/jwt_private.pem
 openssl rsa -in deploy/secrets/jwt_private.pem -pubout -out deploy/secrets/jwt_public.pem
 chmod 644 deploy/secrets/*.pem

@@ -1,52 +1,60 @@
-// TAMBAHAN untuk Modul Praktikum P4a, Langkah 5: token dienkripsi AES-GCM dengan kunci di Android Keystore.
-// Modul menyarankan "misalnya Tink + DataStore"; versi ini memakai Keystore langsung agar tanpa dependensi.
-// Tambahkan juga android:allowBackup="false" (atau aturan exclude) di manifest.
-// Revisi 2: jangan ganti dengan EncryptedSharedPreferences (androidx.security:security-crypto deprecated sejak 1.1.0).
 package id.unsri.musiwatch.auth
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.json.Json
 
-object TokenStore {
+internal object TokenStore {
     private const val ALIAS = "musiwatch_token_key"
-    private const val PREFS = "auth"
-    private const val KEY_TOKEN = "access_token"
+    private const val KEY = "session"
+    private const val IV_BYTES = 12
 
     private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        gen.init(
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .build()
+                .build(),
         )
-        return gen.generateKey()
+        return generator.generateKey()
     }
 
-    fun save(ctx: Context, token: String) {
+    fun save(context: Context, credentials: Credentials) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val blob = cipher.iv + cipher.doFinal(token.toByteArray())          // IV 12 byte + ciphertext
-        prefs(ctx).edit().putString(KEY_TOKEN, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
+        val payload = Json.encodeToString(credentials).encodeToByteArray()
+        val encrypted = Base64.encodeToString(cipher.iv + cipher.doFinal(payload), Base64.NO_WRAP)
+        check(prefs(context).edit().putString(KEY, encrypted).commit())
     }
 
-    fun load(ctx: Context): String? {
-        val b64 = prefs(ctx).getString(KEY_TOKEN, null) ?: return null
-        val blob = Base64.decode(b64, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 0, 12))
-        return String(cipher.doFinal(blob, 12, blob.size - 12))
+    fun load(context: Context): Credentials? {
+        val encoded = prefs(context).getString(KEY, null) ?: return null
+        return try {
+            val blob = Base64.decode(encoded, Base64.NO_WRAP)
+            require(blob.size > IV_BYTES)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 0, IV_BYTES))
+            Json.decodeFromString<Credentials>(cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES).decodeToString())
+        } catch (_: GeneralSecurityException) {
+            clear(context)
+            null
+        } catch (_: IllegalArgumentException) {
+            clear(context)
+            null
+        }
     }
 
-    fun clear(ctx: Context) = prefs(ctx).edit().remove(KEY_TOKEN).apply()
+    fun clear(context: Context) = prefs(context).edit().remove(KEY).apply()
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
 }

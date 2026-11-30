@@ -13,5 +13,5 @@ data class MeasurementEntity(
     val measuredAt: Long,
     val version: Int? = null,          // null = belum pernah sampai server
     val deleted: Boolean = false,
-    val syncState: String = "PENDING"  // PENDING | SYNCED | CONFLICT
+    val syncState: String = "PENDING"  // PENDING | SYNCED | CONFLICT | REJECTED
 )
