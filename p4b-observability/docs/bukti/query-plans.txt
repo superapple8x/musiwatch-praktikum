@@ -1,0 +1,41 @@
+E1
+                                                                                                            QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=9315.74..9315.75 rows=1 width=72) (actual time=11.606..13.518 rows=1 loops=1)
+   Buffers: shared hit=4253
+   ->  Gather  (cost=9315.51..9315.72 rows=2 width=72) (actual time=11.549..13.509 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4253
+         ->  Partial Aggregate  (cost=8315.51..8315.52 rows=1 width=72) (actual time=9.798..9.799 rows=1 loops=3)
+               Buffers: shared hit=4253
+               ->  Parallel Seq Scan on measurements  (cost=0.00..8315.50 rows=1 width=12) (actual time=6.163..9.794 rows=1 loops=3)
+                     Filter: ((NOT deleted) AND (station_id = 'S-001'::text) AND (measured_at >= (date_trunc('day'::text, now()) - '3 days'::interval)) AND (measured_at < (date_trunc('day'::text, now()) - '2 days'::interval)))
+                     Rows Removed by Filter: 99999
+                     Buffers: shared hit=4253
+ Planning:
+   Buffers: shared hit=135 read=2
+ Planning Time: 0.526 ms
+ Execution Time: 13.600 ms
+(16 rows)
+
+E2
+CREATE INDEX
+ANALYZE
+                                                                                                  QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=16.36..16.37 rows=1 width=72) (actual time=0.044..0.045 rows=1 loops=1)
+   Buffers: shared hit=3 read=3
+   ->  Bitmap Heap Scan on measurements  (cost=4.48..16.33 rows=3 width=12) (actual time=0.030..0.036 rows=3 loops=1)
+         Recheck Cond: ((station_id = 'S-001'::text) AND (measured_at >= (date_trunc('day'::text, now()) - '3 days'::interval)) AND (measured_at < (date_trunc('day'::text, now()) - '2 days'::interval)))
+         Filter: (NOT deleted)
+         Heap Blocks: exact=3
+         Buffers: shared hit=3 read=3
+         ->  Bitmap Index Scan on idx_meas_station_time  (cost=0.00..4.47 rows=3 width=0) (actual time=0.023..0.023 rows=3 loops=1)
+               Index Cond: ((station_id = 'S-001'::text) AND (measured_at >= (date_trunc('day'::text, now()) - '3 days'::interval)) AND (measured_at < (date_trunc('day'::text, now()) - '2 days'::interval)))
+               Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=174 read=1
+ Planning Time: 0.923 ms
+ Execution Time: 0.103 ms
+(14 rows)

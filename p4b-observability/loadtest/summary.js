@@ -1,8 +1,8 @@
 // Sumber: Modul Praktikum P4b, Langkah 4.
 // PERUBAHAN Revisi 2: hasil disimpan lewat handleSummary(), bukan opsi --summary-export.
 //   k6 v2 menghapus mode ringkasan lama; handleSummary() berjalan di k6 v0.30 ke atas, v1, dan v2.
-// Jalankan: BASE_URL=https://localhost:8443 TOKEN=$(scripts/login.sh) k6 run -e OUT=e1.json loadtest/summary.js
-// Bila k6 menolak sertifikat mkcert, tambahkan env K6_INSECURE_SKIP_TLS_VERIFY=true (lab saja).
+// Jalankan: BASE_URL=https://localhost:8443 TOKEN=$(bash scripts/login.sh) k6 run -e OUT=e1.json loadtest/summary.js
+// Percayai CA lab dengan SSL_CERT_FILE=deploy/certs/ca/rootCA.pem.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 export const options = {
