@@ -24,10 +24,11 @@ fun schedulePeriodicSync(ctx: Context) {
 }
 
 /** Panggil setiap kali pengguna menyimpan data. */
-fun requestSyncNow(ctx: Context) {
+fun requestSyncNow(ctx: Context, afterSignIn: Boolean = false) {
     val req = OneTimeWorkRequestBuilder<SyncWorker>()
         .setConstraints(netConstraint)
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
         .build()
-    WorkManager.getInstance(ctx).enqueueUniqueWork("sync-now", ExistingWorkPolicy.REPLACE, req)
+    val policy = if (afterSignIn) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
+    WorkManager.getInstance(ctx).enqueueUniqueWork("sync-now", policy, req)
 }
