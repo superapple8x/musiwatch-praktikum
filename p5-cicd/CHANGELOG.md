@@ -15,5 +15,7 @@ Format: versi, tanggal, lalu Added / Changed / Fixed. Versi mengikuti Semantic V
 - Menyesuaikan resource request pod staging menjadi 100m CPU dan 128Mi RAM agar muat pada runner CI.
 
 ### Fixed
+- Uvicorn menerima SIGTERM langsung sehingga API dapat berhenti dengan tertib.
+- Memperbaiki tautan bukti GitHub Actions dan petunjuk pemeriksaan HTTPS lewat Caddy.
 - Menambahkan aturan api/ruff.toml untuk mengabaikan E401 agar pembaruan linter tidak menggagalkan job test.
 - Menghapus impor Depends yang tidak digunakan pada modul auth.py.
